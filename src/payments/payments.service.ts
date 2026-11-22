@@ -5,6 +5,7 @@ import { ReversalReason } from '../ach/domain/reversal-reason';
 import { isValidIsoDate } from '../shared/iso-date';
 import { PaymentEvent } from './domain/payment-event.enum';
 import { PaymentStatus } from './domain/payment-status.enum';
+import { LEGAL_PAYMENT_TRANSITIONS, PaymentFailureCause } from './domain/payment-transition';
 import { PaymentError, PaymentErrorCode } from './errors/payment.error';
 import { PaymentsRepository } from './payments.repository';
 import { CreatePaymentInput, Payment, PaymentHistoryEntry } from './types/payments.service.types';
@@ -67,34 +68,34 @@ export class PaymentsService {
   /** Marks a created payment as submitted after its entry is handed to the bank in a file. */
   public submit(id: string): Payment {
     const payment = this.get(id);
-    if (payment.status !== PaymentStatus.CREATED) {
-      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
-        paymentId: id,
-        from: payment.status,
-        to: PaymentStatus.SUBMITTED,
-      });
-    }
+    const event = PaymentEvent.SENT_TO_BANK;
+    const to = PaymentStatus.SUBMITTED;
+    this.assertTransitionAllowed({
+      paymentId: id,
+      from: payment.status,
+      to,
+    });
     return this.setStatus({
       paymentId: id,
-      status: PaymentStatus.SUBMITTED,
-      event: PaymentEvent.SENT_TO_BANK,
+      status: to,
+      event,
     });
   }
 
   /** Cancels a created payment before its entry is handed to the bank. */
   public cancel(id: string): Payment {
     const payment = this.get(id);
-    if (payment.status !== PaymentStatus.CREATED) {
-      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
-        paymentId: id,
-        from: payment.status,
-        to: PaymentStatus.CANCELLED,
-      });
-    }
+    const event = PaymentEvent.CANCEL_REQUESTED;
+    const to = PaymentStatus.CANCELLED;
+    this.assertTransitionAllowed({
+      paymentId: id,
+      from: payment.status,
+      to,
+    });
     return this.setStatus({
       paymentId: id,
-      status: PaymentStatus.CANCELLED,
-      event: PaymentEvent.CANCEL_REQUESTED,
+      status: to,
+      event,
     });
   }
 
@@ -107,13 +108,13 @@ export class PaymentsService {
    */
   public reverse(id: string, reason: ReversalReason): Payment {
     const payment = this.get(id);
-    if (payment.status !== PaymentStatus.SETTLED) {
-      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
-        paymentId: id,
-        from: payment.status,
-        to: PaymentStatus.REVERSED,
-      });
-    }
+    const event = PaymentEvent.REVERSAL_SENT;
+    const to = PaymentStatus.REVERSED;
+    this.assertTransitionAllowed({
+      paymentId: id,
+      from: payment.status,
+      to,
+    });
     const settlementDate = payment.settlementDate!;
     const reversalDate = new Date().toISOString().slice(0, 10);
     this.achWindowPolicyService.assertReversalWindowOpen({
@@ -122,8 +123,8 @@ export class PaymentsService {
     });
     return this.setStatus({
       paymentId: id,
-      status: PaymentStatus.REVERSED,
-      event: PaymentEvent.REVERSAL_SENT,
+      status: to,
+      event,
       reason: reason,
       patch: {
         reversalReason: reason,
@@ -141,13 +142,13 @@ export class PaymentsService {
   public return(id: string, returnCode: string, returnDate: string): Payment {
     this.assertValidDate('returnDate', returnDate);
     const payment = this.get(id);
-    if (payment.status !== PaymentStatus.SETTLED) {
-      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
-        paymentId: id,
-        from: payment.status,
-        to: PaymentStatus.RETURNED,
-      });
-    }
+    const event = PaymentEvent.RETURN_RECEIVED;
+    const to = PaymentStatus.RETURNED;
+    this.assertTransitionAllowed({
+      paymentId: id,
+      from: payment.status,
+      to,
+    });
     const settlementDate = payment.settlementDate!;
     this.achWindowPolicyService.assertReturnWindowOpen({
       returnCode,
@@ -157,8 +158,8 @@ export class PaymentsService {
     });
     return this.setStatus({
       paymentId: id,
-      status: PaymentStatus.RETURNED,
-      event: PaymentEvent.RETURN_RECEIVED,
+      status: to,
+      event,
       reason: returnCode,
       patch: {
         returnCode,
@@ -175,17 +176,17 @@ export class PaymentsService {
   public acknowledge(id: string, settlementDate: string): Payment {
     this.assertValidDate('settlementDate', settlementDate);
     const payment = this.get(id);
-    if (payment.status !== PaymentStatus.SUBMITTED) {
-      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
-        paymentId: id,
-        from: payment.status,
-        to: PaymentStatus.PROCESSING,
-      });
-    }
+    const event = PaymentEvent.BANK_ACKNOWLEDGED;
+    const to = PaymentStatus.PROCESSING;
+    this.assertTransitionAllowed({
+      paymentId: id,
+      from: payment.status,
+      to,
+    });
     return this.setStatus({
       paymentId: id,
-      status: PaymentStatus.PROCESSING,
-      event: PaymentEvent.BANK_ACKNOWLEDGED,
+      status: to,
+      event,
       patch: {
         settlementDate,
       },
@@ -200,17 +201,17 @@ export class PaymentsService {
   public settle(id: string, settlementDate: string): Payment {
     this.assertValidDate('settlementDate', settlementDate);
     const payment = this.get(id);
-    if (payment.status !== PaymentStatus.PROCESSING) {
-      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
-        paymentId: id,
-        from: payment.status,
-        to: PaymentStatus.SETTLED,
-      });
-    }
+    const event = PaymentEvent.SETTLEMENT_REPORTED;
+    const to = PaymentStatus.SETTLED;
+    this.assertTransitionAllowed({
+      paymentId: id,
+      from: payment.status,
+      to,
+    });
     return this.setStatus({
       paymentId: id,
-      status: PaymentStatus.SETTLED,
-      event: PaymentEvent.SETTLEMENT_REPORTED,
+      status: to,
+      event,
       patch: {
         settlementDate,
       },
@@ -228,24 +229,19 @@ export class PaymentsService {
     failureReason,
   }: {
     paymentId: string;
-    failureCause: PaymentEvent;
+    failureCause: PaymentFailureCause;
     failureReason: string;
   }): Payment {
     const payment = this.get(paymentId);
-    if (
-      payment.status !== PaymentStatus.CREATED &&
-      payment.status !== PaymentStatus.SUBMITTED &&
-      payment.status !== PaymentStatus.PROCESSING
-    ) {
-      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
-        paymentId,
-        from: payment.status,
-        to: PaymentStatus.FAILED,
-      });
-    }
+    const to = PaymentStatus.FAILED;
+    this.assertTransitionAllowed({
+      paymentId,
+      from: payment.status,
+      to,
+    });
     return this.setStatus({
       paymentId,
-      status: PaymentStatus.FAILED,
+      status: to,
       event: failureCause,
       reason: failureReason,
     });
@@ -268,6 +264,25 @@ export class PaymentsService {
       reason: record.reason,
       recordedAt: record.createdAt,
     }));
+  }
+
+  /** Rejects a status change that is not part of the payment lifecycle. */
+  private assertTransitionAllowed({
+    paymentId,
+    from,
+    to,
+  }: {
+    paymentId: string;
+    from: PaymentStatus;
+    to: PaymentStatus;
+  }): void {
+    if (!LEGAL_PAYMENT_TRANSITIONS[from].includes(to)) {
+      throw new PaymentError(PaymentErrorCode.ILLEGAL_PAYMENT_TRANSITION, {
+        paymentId,
+        from,
+        to,
+      });
+    }
   }
 
   /** Persists a status change after the public operation validates the transition. */
