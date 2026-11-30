@@ -2,13 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AchWindowPolicyService } from '../ach/ach-window-policy.service';
 import { ReversalReason } from '../ach/domain/reversal-reason';
+import type { SecCode } from '../ach/domain/sec-code';
+import type { ReceiverAccountType } from '../shared/domain/receiver-account-type';
 import { isValidIsoDate } from '../shared/iso-date';
 import { PaymentEvent } from './domain/payment-event.enum';
 import { PaymentStatus } from './domain/payment-status.enum';
 import { LEGAL_PAYMENT_TRANSITIONS, PaymentFailureCause } from './domain/payment-transition';
 import { PaymentError, PaymentErrorCode } from './errors/payment.error';
 import { PaymentsRepository } from './payments.repository';
-import { CreatePaymentInput, Payment, PaymentHistoryEntry } from './types/payments.service.types';
+import { Payment } from './types/payments.service.types';
 
 @Injectable()
 export class PaymentsService {
@@ -24,21 +26,33 @@ export class PaymentsService {
    * @param input The application-layer values required to create the payment.
    * @returns The newly created payment.
    */
-  public create(input: CreatePaymentInput): Payment {
-    this.assertValidDate('effectiveDate', input.effectiveDate);
-    if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+  public create({
+    partnerId,
+    amountCents,
+    receiverAccountType,
+    secCode,
+    effectiveDate,
+  }: {
+    partnerId: string;
+    amountCents: number;
+    receiverAccountType: ReceiverAccountType;
+    secCode: SecCode;
+    effectiveDate: string;
+  }): Payment {
+    this.assertValidDate('effectiveDate', effectiveDate);
+    if (!Number.isInteger(amountCents) || amountCents <= 0) {
       throw new PaymentError(PaymentErrorCode.INVALID_PAYMENT_AMOUNT, {
-        amountCents: input.amountCents,
+        amountCents,
       });
     }
     const now = new Date().toISOString();
     const payment: Payment = {
       id: randomUUID(),
-      partnerId: input.partnerId,
-      amountCents: input.amountCents,
-      receiverAccountType: input.receiverAccountType,
-      secCode: input.secCode,
-      effectiveDate: input.effectiveDate,
+      partnerId,
+      amountCents,
+      receiverAccountType,
+      secCode,
+      effectiveDate,
       settlementDate: null,
       status: PaymentStatus.CREATED,
       returnCode: null,
@@ -136,16 +150,23 @@ export class PaymentsService {
   /**
    * Applies a return received for a settled payment.
    *
-   * @param returnCode The ACH return reason code.
-   * @param returnDate The settlement date of the return entry, formatted as YYYY-MM-DD.
+   * @param input The payment identifier and ACH return details.
    */
-  public return(id: string, returnCode: string, returnDate: string): Payment {
+  public return({
+    paymentId,
+    returnCode,
+    returnDate,
+  }: {
+    paymentId: string;
+    returnCode: string;
+    returnDate: string;
+  }): Payment {
     this.assertValidDate('returnDate', returnDate);
-    const payment = this.get(id);
+    const payment = this.get(paymentId);
     const event = PaymentEvent.RETURN_RECEIVED;
     const to = PaymentStatus.RETURNED;
     this.assertTransitionAllowed({
-      paymentId: id,
+      paymentId,
       from: payment.status,
       to,
     });
@@ -157,7 +178,7 @@ export class PaymentsService {
       settlementDate,
     });
     return this.setStatus({
-      paymentId: id,
+      paymentId,
       status: to,
       event,
       reason: returnCode,
@@ -254,7 +275,13 @@ export class PaymentsService {
    * @returns The payment's status changes, oldest first.
    * @throws {PaymentError} When the payment does not exist.
    */
-  public getHistory(id: string): PaymentHistoryEntry[] {
+  public getHistory(id: string): {
+    from: PaymentStatus | null;
+    to: PaymentStatus;
+    event: PaymentEvent;
+    reason: string | null;
+    recordedAt: string;
+  }[] {
     this.get(id); // Ensure the parent payment exists.
     const history = this.repo.findHistoryByPaymentId(id);
     return history.map((record, index) => ({

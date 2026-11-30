@@ -1,19 +1,6 @@
 import type { SecCode } from '../../ach/domain/sec-code';
 import type { ReceiverAccountType } from '../../shared/domain/receiver-account-type';
-import { PaymentEvent } from '../domain/payment-event.enum';
 import { PaymentStatus } from '../domain/payment-status.enum';
-
-/* -------------------------------------------------------------
- * Inputs
- * ------------------------------------------------------------- */
-
-export interface CreatePaymentInput {
-  partnerId: string;
-  amountCents: number;
-  receiverAccountType: ReceiverAccountType;
-  secCode: SecCode;
-  effectiveDate: string;
-}
 
 /* -------------------------------------------------------------
  * Outputs
@@ -41,12 +28,4 @@ export interface Payment {
   failureReason: string | null;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface PaymentHistoryEntry {
-  from: PaymentStatus | null;
-  to: PaymentStatus;
-  event: PaymentEvent;
-  reason: string | null;
-  recordedAt: string;
 }

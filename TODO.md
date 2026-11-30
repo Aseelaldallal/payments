@@ -18,7 +18,6 @@
 - [x] Ensure unexpected/internal errors do not expose their messages in report results.
 - [x] Validate bank-report dates strictly as `YYYY-MM-DD` calendar dates.
 - [x] Validate the top-level bank-report envelope while preserving per-line processing.
-- [ ] Decide how to handle NOC lines and update account data.
 - [x] Move bank report result interfaces out of `bank.service.ts`.
 
 ## PaymentsController and API
@@ -26,7 +25,6 @@
 - [x] Standardize application and validation error envelopes while leaving generic Nest failures unchanged.
 - [x] Define field-validation responses as `{ field, message }` entries.
 - [x] Add explicit response DTOs for payment, history, and bank-report success responses.
-- [ ] Decide whether controllers should explicitly map transport DTOs to service inputs.
 - [ ] Separate public routes from administrative/operational routes.
 
 ## Dates

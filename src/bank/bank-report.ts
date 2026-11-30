@@ -45,8 +45,3 @@ export type BankReportLine =
       changeCode: string;
       correctedData: string;
     };
-
-export interface BankReport {
-  reportDate: string;
-  lines: BankReportLine[];
-}

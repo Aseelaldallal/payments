@@ -3,7 +3,7 @@ import { AchWindowPolicyError } from '../ach/errors/ach-window-policy.error';
 import { PaymentEvent } from '../payments/domain/payment-event.enum';
 import { PaymentError } from '../payments/errors/payment.error';
 import { PaymentsService } from '../payments/payments.service';
-import { BankReport, BankReportLine } from './bank-report';
+import { BankReportLine } from './bank-report';
 import { BankReportLineValidationError } from './bank-report-line-validation.error';
 import type { BankReportLineResult } from './types/bank.service.types';
 
@@ -18,11 +18,11 @@ export class BankService {
   /**
    * Processes each line independently so a rejected line does not stop later lines.
    *
-   * @param report The bank report to process.
+   * @param input The bank report lines to process.
    * @returns Per-line application outcomes in the bank-provided order.
    */
-  public applyReport(report: BankReport): BankReportLineResult[] {
-    return report.lines.map((line) => this.processLine(line));
+  public applyReport({ lines }: { lines: BankReportLine[] }): BankReportLineResult[] {
+    return lines.map((line) => this.processLine(line));
   }
 
   private processLine(line: BankReportLine): BankReportLineResult {
@@ -92,7 +92,11 @@ export class BankService {
       case 'RETURN':
         this.assertRequiredString(line.code, 'code', line.type);
         this.assertRequiredString(line.returnDate, 'returnDate', line.type);
-        this.payments.return(line.paymentId, line.code, line.returnDate);
+        this.payments.return({
+          paymentId: line.paymentId,
+          returnCode: line.code,
+          returnDate: line.returnDate,
+        });
         return;
       case 'NOC':
         // The money moved; nothing to change on the payment. Someone should
