@@ -1,15 +1,17 @@
+import { InvalidIsoDateError, InvalidIsoDateReason } from './errors/invalid-iso-date.error';
+
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Parses a real calendar date in YYYY-MM-DD format as UTC. */
 export function parseIsoDate(value: string): Date {
   const match = ISO_DATE_PATTERN.exec(value);
   if (!match) {
-    throw new Error(`Not an ISO date: ${value}`);
+    throw new InvalidIsoDateError(value, InvalidIsoDateReason.INVALID_FORMAT);
   }
 
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   if (formatIsoDate(date) !== value) {
-    throw new Error(`Not a valid calendar date: ${value}`);
+    throw new InvalidIsoDateError(value, InvalidIsoDateReason.INVALID_CALENDAR_DATE);
   }
 
   return date;

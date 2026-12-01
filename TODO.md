@@ -30,4 +30,4 @@
 ## Dates
 
 - [x] Finish consistent date-only validation for bank-report inputs.
-- [ ] Review whether shared utilities need a stable-message date error or a reusable metadata-carrying error base.
+- [x] Add a structured `InvalidIsoDateError` for stable internal logging.
