@@ -25,7 +25,6 @@
 - [x] Standardize application and validation error envelopes while leaving generic Nest failures unchanged.
 - [x] Define field-validation responses as `{ field, message }` entries.
 - [x] Add explicit response DTOs for payment, history, and bank-report success responses.
-- [ ] Separate public routes from administrative/operational routes.
 
 ## Dates
 

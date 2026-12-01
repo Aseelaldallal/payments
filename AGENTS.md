@@ -33,6 +33,17 @@ Organize by feature. Each feature is a folder under `src/`.
 
 - `src/shared/`: Helpers that belong to no single feature.
 
+## Tests
+
+- `test/unit/` mirrors `src/`.
+- `test/e2e/` is organized by API feature or flow.
+- Reserve `test/integration/` for database adapters or selected real collaborators.
+- Use an outer `describe` for the class or module and a nested `describe` for each public method or function.
+- Each test verifies one behavior. Multiple assertions are acceptable only when they prove that single behavior.
+- Write test names as clear behavior statements, usually beginning with `should`.
+- Use `it.each` only when every generated test name remains clear and specific.
+- Isolate orchestration services by mocking injected collaborators. Test pure domain functions and policies directly.
+
 ## HTTP success responses
 
 | Response        | Shape                                        |
