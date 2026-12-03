@@ -35,6 +35,7 @@ Organize by feature. Each feature is a folder under `src/`.
 
 ## Tests
 
+- Always follow the official NestJS testing conventions.
 - `test/unit/` mirrors `src/`.
 - `test/e2e/` is organized by API feature or flow.
 - Reserve `test/integration/` for database adapters or selected real collaborators.
@@ -42,7 +43,8 @@ Organize by feature. Each feature is a folder under `src/`.
 - Each test verifies one behavior. Multiple assertions are acceptable only when they prove that single behavior.
 - Write test names as clear behavior statements, usually beginning with `should`.
 - Use `it.each` only when every generated test name remains clear and specific.
-- Isolate orchestration services by mocking injected collaborators. Test pure domain functions and policies directly.
+- Resolve Nest providers through `Test.createTestingModule()` and mock injected collaborators when isolating orchestration.
+- Test standalone pure domain functions directly without a Nest testing module.
 
 ## HTTP success responses
 
