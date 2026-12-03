@@ -45,7 +45,8 @@ Organize by feature. Each feature is a folder under `src/`.
 - Use `it.each` only when every generated test name remains clear and specific.
 - Keep test-specific fixtures inside the test; reserve shared setup for testing infrastructure.
 - Use `// Arrange`, `// Act`, and `// Assert` comments when those phases improve readability.
-- Resolve Nest providers through `Test.createTestingModule()` and mock injected collaborators when isolating orchestration.
+- Resolve Nest providers through `Test.createTestingModule()`.
+- Use Nest's `useMocker(createMock)` pattern to auto-mock injected collaborators in orchestration-service unit tests.
 - Test standalone pure domain functions directly without a Nest testing module.
 
 ## HTTP success responses

@@ -7,7 +7,7 @@ import { PaymentsRepository } from '../../../src/payments/payments.repository';
 import { ReceiverAccountType } from '../../../src/shared/domain/receiver-account-type';
 
 const PAYMENT_CREATED_AT = '2026-09-01T00:00:00.000Z';
-const TRANSITION_TIME = new Date('2026-09-02T00:00:00.000Z');
+const TRANSITION_TIME = '2026-09-02T00:00:00.000Z';
 
 describe('PaymentsRepository', () => {
   let repository: PaymentsRepository;
@@ -202,12 +202,36 @@ describe('PaymentsRepository', () => {
 
     describe('when the payment exists', () => {
       describe('Payment state', () => {
-        it('should store the new status and supplied changes', () => {
+        it('should store the new status', () => {
           // Arrange
-          const payment = buildPayment();
+          const payment = buildPayment({
+            status: PaymentStatus.CREATED,
+          });
           repository.create({
             payment,
             event: PaymentEvent.PULL_REQUESTED,
+          });
+
+          // Act
+          repository.persistTransition({
+            paymentId: payment.id,
+            to: PaymentStatus.SUBMITTED,
+            event: PaymentEvent.SENT_TO_BANK,
+          });
+
+          // Assert
+          expect(repository.findById(payment.id)?.status).toBe(PaymentStatus.SUBMITTED);
+        });
+
+        it('should apply the supplied changes', () => {
+          // Arrange
+          const payment = buildPayment({
+            status: PaymentStatus.SUBMITTED,
+            settlementDate: null,
+          });
+          repository.create({
+            payment,
+            event: PaymentEvent.SENT_TO_BANK,
           });
 
           // Act
@@ -221,10 +245,7 @@ describe('PaymentsRepository', () => {
           });
 
           // Assert
-          expect(repository.findById(payment.id)).toMatchObject({
-            status: PaymentStatus.PROCESSING,
-            settlementDate: '2026-09-03',
-          });
+          expect(repository.findById(payment.id)?.settlementDate).toBe('2026-09-03');
         });
 
         it('should return the updated payment', () => {
@@ -252,7 +273,7 @@ describe('PaymentsRepository', () => {
           // Arrange
           const payment = buildPayment();
           jest.useFakeTimers();
-          jest.setSystemTime(TRANSITION_TIME);
+          jest.setSystemTime(new Date(TRANSITION_TIME));
           repository.create({
             payment,
             event: PaymentEvent.PULL_REQUESTED,
@@ -271,7 +292,7 @@ describe('PaymentsRepository', () => {
             updatedAt: updatedPayment?.updatedAt,
             history: repository.findHistoryByPaymentId(payment.id),
           }).toEqual({
-            updatedAt: TRANSITION_TIME.toISOString(),
+            updatedAt: TRANSITION_TIME,
             history: [
               {
                 paymentId: payment.id,
@@ -287,7 +308,7 @@ describe('PaymentsRepository', () => {
                 status: PaymentStatus.SUBMITTED,
                 event: PaymentEvent.SENT_TO_BANK,
                 reason: 'submitted in batch-1',
-                createdAt: TRANSITION_TIME.toISOString(),
+                createdAt: TRANSITION_TIME,
               },
             ],
           });
@@ -318,7 +339,7 @@ describe('PaymentsRepository', () => {
   });
 });
 
-const buildPayment = (): PaymentRecord => ({
+const buildPayment = (overrides: Partial<PaymentRecord> = {}): PaymentRecord => ({
   id: 'payment-1',
   partnerId: 'partner-1',
   amountCents: 1000,
@@ -334,4 +355,5 @@ const buildPayment = (): PaymentRecord => ({
   failureReason: null,
   createdAt: PAYMENT_CREATED_AT,
   updatedAt: PAYMENT_CREATED_AT,
+  ...overrides,
 });
