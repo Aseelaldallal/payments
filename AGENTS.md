@@ -43,6 +43,8 @@ Organize by feature. Each feature is a folder under `src/`.
 - Each test verifies one behavior. Multiple assertions are acceptable only when they prove that single behavior.
 - Write test names as clear behavior statements, usually beginning with `should`.
 - Use `it.each` only when every generated test name remains clear and specific.
+- Keep test-specific fixtures inside the test; reserve shared setup for testing infrastructure.
+- Use `// Arrange`, `// Act`, and `// Assert` comments when those phases improve readability.
 - Resolve Nest providers through `Test.createTestingModule()` and mock injected collaborators when isolating orchestration.
 - Test standalone pure domain functions directly without a Nest testing module.
 
